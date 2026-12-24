@@ -628,7 +628,8 @@
         state.waves.push({
           progress: 0.99,
           hitsLeft: 7 + pips,
-          speed: 0.24 + pips * 0.03
+          speed: 0.24 + pips * 0.03,
+          hitIds: new Set()
         });
         addFloatText('해일 발동!', state.boardW * 0.85, state.boardH * 0.78, '#38bdf8');
       } else if (type === 'medusa') {
@@ -1030,8 +1031,9 @@
         return s.timer > 0;
       });
 
-      // 해일 이동 & 충돌 (현재 체력 11% vs 잃은 체력 36% 중 큰 값)
+      // 해일 이동 & 충돌 (현재 체력 11% vs 잃은 체력 36% 중 큰 값, 해일당 몹 1회 타격)
       state.waves = state.waves.filter(w => {
+        if (!w.hitIds) w.hitIds = new Set();
         w.progress -= w.speed * dt;
         state.shields = state.shields.filter(s => {
           if (Math.abs(s.progress - w.progress) < 0.03) {
@@ -1041,7 +1043,9 @@
           return true;
         });
         state.mobs = state.mobs.filter(m => {
-          if (Math.abs(m.progress - w.progress) < 0.032) {
+          if (w.hitsLeft <= 0) return true;
+          if (!w.hitIds.has(m.id) && Math.abs(m.progress - w.progress) < 0.032) {
+            w.hitIds.add(m.id);
             const dmg = Math.max(m.hp * 0.11, (m.maxHp - m.hp) * 0.36);
             if (m.knockCount < 4) {
               m.progress = Math.max(0, m.progress - 0.08);

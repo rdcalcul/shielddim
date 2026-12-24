@@ -1,0 +1,1183 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>차원 끝각 마스터 - 메해조방차 연습기</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #070a10;
+      color: #f1f5f9;
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+    .app-shell {
+      max-width: 480px;
+      margin: 0 auto;
+      min-height: 100vh;
+      background: radial-gradient(circle at 50% 0%, #171f38 0%, #090d16 55%, #06090f 100%);
+      display: flex;
+      flex-direction: column;
+      border-left: 1px solid rgba(99, 102, 241, 0.14);
+      border-right: 1px solid rgba(99, 102, 241, 0.14);
+      position: relative;
+    }
+    .glass {
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      backdrop-filter: blur(10px);
+    }
+    .board-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1 / 0.88;
+      background: #0b1120;
+      border-radius: 18px;
+      border: 1px solid rgba(99, 102, 241, 0.35);
+      box-shadow: inset 0 0 28px rgba(15, 23, 42, 0.9), 0 8px 30px rgba(0, 0, 0, 0.55);
+      overflow: hidden;
+      touch-action: none;
+    }
+    canvas#game-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 2;
+      pointer-events: none;
+    }
+    .dice-grid {
+      position: absolute;
+      left: 14%;
+      right: 14%;
+      top: 23%;
+      bottom: 13%;
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      gap: 6px;
+      z-index: 5;
+    }
+    .cell {
+      border-radius: 10px;
+      background: rgba(30, 41, 59, 0.48);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      transition: transform 0.1s ease, border-color 0.12s ease, background 0.12s ease;
+    }
+    .cell.drag-over {
+      border-color: #facc15;
+      background: rgba(250, 204, 21, 0.18);
+      transform: scale(1.06);
+    }
+    .cell.can-merge {
+      box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.85), 0 0 12px rgba(34, 211, 238, 0.45);
+    }
+    .dice-unit {
+      width: 92%;
+      height: 92%;
+      border-radius: 9px;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.45), inset 0 1px 1px rgba(255,255,255,0.28);
+      border: 1.5px solid rgba(255,255,255,0.32);
+      cursor: grab;
+      touch-action: none;
+    }
+    .dice-unit:active {
+      cursor: grabbing;
+    }
+    .dice-ghost {
+      position: fixed;
+      z-index: 9999;
+      pointer-events: none;
+      transform: translate(-50%, -50%) scale(1.18);
+      opacity: 0.92;
+      filter: drop-shadow(0 10px 18px rgba(0,0,0,0.6));
+    }
+    .pip-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      width: 68%;
+      height: 68%;
+      place-items: center;
+    }
+    .pip {
+      width: 6px;
+      height: 6px;
+      border-radius: 9999px;
+      background: #ffffff;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.65);
+    }
+    .pip.star {
+      width: 10px;
+      height: 10px;
+      background: #fde047;
+      box-shadow: 0 0 6px #facc15;
+    }
+    .dice-badge {
+      position: absolute;
+      bottom: -3px;
+      font-size: 9px;
+      font-weight: 800;
+      padding: 0 4px;
+      border-radius: 9999px;
+      background: rgba(2, 6, 23, 0.85);
+      color: #f8fafc;
+      border: 1px solid rgba(255,255,255,0.25);
+      line-height: 13px;
+      letter-spacing: -0.3px;
+    }
+    .joker-timer {
+      position: absolute;
+      top: -5px;
+      right: -5px;
+      font-size: 8px;
+      font-weight: 900;
+      padding: 1px 4px;
+      border-radius: 9999px;
+      background: #ec4899;
+      color: #fff;
+      border: 1px solid #fff;
+      z-index: 6;
+    }
+    .joker-lock {
+      position: absolute;
+      inset: 0;
+      border-radius: 8px;
+      background: rgba(15, 23, 42, 0.72);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 900;
+      color: #fb7185;
+    }
+    .btn-neon {
+      background: linear-gradient(135deg, #4f46e5, #7c3aed);
+      box-shadow: 0 4px 16px rgba(99, 102, 241, 0.45);
+    }
+    .btn-summon {
+      background: linear-gradient(135deg, #f59e0b, #ea580c);
+      box-shadow: 0 5px 18px rgba(245, 158, 11, 0.35);
+    }
+    .btn-summon:disabled {
+      opacity: 0.45;
+      filter: grayscale(0.7);
+      box-shadow: none;
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.84); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .modal-pop {
+      animation: popIn 0.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell px-3 py-2.5 gap-2.5">
+
+    <!-- 상단 HUD -->
+    <header class="glass rounded-2xl p-2.5 space-y-2">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-cyan-400 via-indigo-500 to-fuchsia-500 flex items-center justify-center text-sm font-black text-white shadow-lg">
+            차
+          </div>
+          <div>
+            <h1 class="text-sm font-extrabold text-white leading-tight">차원 끝각 마스터</h1>
+            <p class="text-[10px] text-cyan-300 font-semibold">메두사 · 해일 · 조커(형상기억) · 방패 · 차원</p>
+          </div>
+        </div>
+        <div class="text-right">
+          <div class="text-[10px] text-slate-400">라운드 <b id="ui-round" class="text-white">1</b></div>
+          <div class="text-[11px] text-amber-300 font-extrabold">최고 <span id="ui-best">0</span>점</div>
+        </div>
+      </div>
+
+      <!-- SP / 남은 뽑기 / 차원 균열 상태 -->
+      <div class="grid grid-cols-3 gap-1.5 text-center">
+        <div class="bg-slate-900/80 border border-slate-700/60 rounded-xl py-1 px-1.5">
+          <div class="text-[9px] text-slate-400">보유 SP</div>
+          <div id="ui-sp" class="text-sm font-black text-amber-400">0</div>
+        </div>
+        <div class="bg-slate-900/80 border border-emerald-500/35 rounded-xl py-1 px-1.5">
+          <div class="text-[9px] text-emerald-300">남은 뽑기 가능</div>
+          <div id="ui-draws" class="text-sm font-black text-emerald-400">10회</div>
+        </div>
+        <div class="bg-slate-900/80 border border-cyan-500/35 rounded-xl py-1 px-1.5">
+          <div class="text-[9px] text-cyan-300">차원 총 눈금</div>
+          <div id="ui-dim-pips" class="text-sm font-black text-cyan-300">0</div>
+        </div>
+      </div>
+
+      <!-- 차원 균열 카운트다운 게이지 -->
+      <div class="space-y-1">
+        <div class="flex items-center justify-between text-[10px]">
+          <span class="text-slate-300 font-semibold">🌀 차원 균열 자동 전송까지</span>
+          <span id="ui-rift-timer" class="font-mono font-bold text-cyan-300">8.0s</span>
+        </div>
+        <div class="w-full h-2 bg-slate-900 rounded-full overflow-hidden border border-slate-800">
+          <div id="ui-rift-bar" class="h-full bg-gradient-to-r from-cyan-400 to-fuchsia-500 transition-[width] duration-75" style="width: 100%;"></div>
+        </div>
+      </div>
+    </header>
+
+    <!-- 게임 보드 영역 (경로 Canvas + 3x5 주사위 그리드) -->
+    <section class="flex-1 flex flex-col justify-center gap-2">
+      <div class="flex items-center justify-between px-1 text-[11px]">
+        <span class="text-slate-300 font-semibold">👆 같은 눈금 <b class="text-cyan-300">드래그 합성</b></span>
+        <span id="ui-max-prog" class="font-mono font-bold text-rose-400">선두 진행도: 0.0%</span>
+      </div>
+
+      <div id="board-wrap" class="board-wrap">
+        <canvas id="game-canvas"></canvas>
+        <div id="dice-grid" class="dice-grid"></div>
+      </div>
+
+      <!-- 범례 -->
+      <div class="flex items-center justify-between px-1 text-[10px] text-slate-400">
+        <div class="flex items-center gap-2">
+          <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-400"></span>일반</span>
+          <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-sky-400"></span>스피드</span>
+          <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-orange-400"></span>빅</span>
+        </div>
+        <span class="text-rose-300 font-bold">98~99.9% = S+ (1000점)</span>
+      </div>
+    </section>
+
+    <!-- 하단 컨트롤 -->
+    <footer class="glass rounded-2xl p-2.5 space-y-2">
+      <div class="flex gap-2">
+        <button id="btn-summon" onclick="summonDice()" class="btn-summon flex-1 py-3 rounded-xl text-slate-950 font-black text-sm flex flex-col items-center justify-center active:scale-95 transition">
+          <span>🎲 주사위 소환</span>
+          <span class="text-[11px] font-bold opacity-90"><span id="ui-summon-cost">10</span> SP · <span id="ui-summon-left">10회 가능</span></span>
+        </button>
+        <button onclick="startNewRound(true)" class="btn-neon w-28 py-3 rounded-xl text-white font-extrabold text-xs flex flex-col items-center justify-center active:scale-95 transition">
+          <span>🔄 다음 라운드</span>
+          <span class="text-[10px] opacity-80">랜덤 상황</span>
+        </button>
+      </div>
+      <div id="ui-toast" class="text-center text-[11px] font-semibold text-indigo-200 h-4 truncate">
+        몬스터를 출구 끝각(98~99.9%)까지 붙여서 차원을 합성하세요!
+      </div>
+    </footer>
+
+    <!-- 결과 모달 -->
+    <div id="result-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="modal-pop glass w-full max-w-xs rounded-3xl p-5 text-center border border-cyan-400/40 shadow-2xl space-y-3">
+        <div id="res-subtitle" class="text-xs font-bold text-cyan-300">차원 전송 완료!</div>
+        <div id="res-grade" class="text-6xl font-black tracking-tight text-amber-300 drop-shadow">S+</div>
+        <div id="res-progress" class="text-sm font-mono font-bold text-white">최고 끝각 진행도: 99.1%</div>
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <div class="bg-slate-900/90 rounded-2xl p-2.5 border border-slate-800">
+            <div class="text-[10px] text-slate-400">획득 점수</div>
+            <div id="res-score" class="text-lg font-black text-emerald-400">1000</div>
+          </div>
+          <div class="bg-slate-900/90 rounded-2xl p-2.5 border border-slate-800">
+            <div class="text-[10px] text-slate-400">역대 최고</div>
+            <div id="res-best" class="text-lg font-black text-amber-300">1000</div>
+          </div>
+        </div>
+        <p id="res-comment" class="text-xs text-slate-300 leading-relaxed"></p>
+        <button onclick="closeResultAndNext()" class="w-full py-3 rounded-2xl btn-neon text-white font-extrabold text-sm active:scale-95 transition">
+          다음 랜덤 상황 도전 ▶
+        </button>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. 게임 상수 & 주사위 정의 (사전자료 기반)
+    // =========================================================================
+    const DICE_TYPES = {
+      joker: {
+        id: 'joker',
+        name: '조커',
+        short: '조커',
+        bg: 'linear-gradient(145deg, #db2777, #7e22ce)',
+        border: '#f472b6',
+        color: '#f472b6'
+      },
+      shield: {
+        id: 'shield',
+        name: '방패',
+        short: '방패',
+        bg: 'linear-gradient(145deg, #64748b, #334155)',
+        border: '#cbd5e1',
+        color: '#94a3b8'
+      },
+      tsunami: {
+        id: 'tsunami',
+        name: '해일',
+        short: '해일',
+        bg: 'linear-gradient(145deg, #0284c7, #0e7490)',
+        border: '#38bdf8',
+        color: '#38bdf8'
+      },
+      dimension: {
+        id: 'dimension',
+        name: '차원',
+        short: '차원',
+        bg: 'linear-gradient(145deg, #4f46e5, #0891b2)',
+        border: '#22d3ee',
+        color: '#22d3ee'
+      },
+      medusa: {
+        id: 'medusa',
+        name: '메두사',
+        short: '메두사',
+        bg: 'linear-gradient(145deg, #16a34a, #0f766e)',
+        border: '#4ade80',
+        color: '#4ade80'
+      }
+    };
+    const DICE_KEYS = Object.keys(DICE_TYPES);
+
+    const PIP_LAYOUTS = {
+      1: [4],
+      2: [0, 8],
+      3: [0, 4, 8],
+      4: [0, 2, 6, 8],
+      5: [0, 2, 4, 6, 8],
+      6: [0, 2, 3, 5, 6, 8],
+      7: [4] // 스타(7성)
+    };
+
+    // =========================================================================
+    // 2. 상태 변수
+    // =========================================================================
+    const state = {
+      round: 1,
+      bestScore: Number(localStorage.getItem('rd_dim_best_score') || 0),
+      sp: 0,
+      summonCost: 10,
+      grid: Array(15).fill(null), // { type, pips, isFromJoker, jokerRevertTimer, lockTimer, shieldCd }
+      mobs: [],       // { id, kind, progress (0..1), speed, hp, maxHp, petrify, knockCount, radius }
+      shields: [],    // { progress, timer }
+      waves: [],      // { progress, hitsLeft, speed }
+      effects: [],    // { kind, text, x, y, life, maxLife, color }
+      rift: {
+        active: false,
+        progress: 0.9,
+        radiusPx: 46,
+        countdown: 8.0,
+        maxCountdown: 8.0
+      },
+      ended: false,
+      drag: {
+        active: false,
+        fromIdx: -1,
+        ghostEl: null,
+        pointerId: null
+      },
+      lastTime: 0,
+      spawnTimer: 0,
+      mobIdSeq: 1,
+      boardW: 400,
+      boardH: 350
+    };
+
+    // DOM 참조
+    const boardWrap = document.getElementById('board-wrap');
+    const canvas = document.getElementById('game-canvas');
+    const ctx = canvas.getContext('2d');
+    const gridEl = document.getElementById('dice-grid');
+
+    // =========================================================================
+    // 3. 경로 수학 (좌측 하단 → 좌측 상단 → 우측 상단 → 우측 하단 U자 역방향)
+    // =========================================================================
+    function getPathPoint(t) {
+      const w = state.boardW;
+      const h = state.boardH;
+      const leftX = w * 0.08;
+      const rightX = w * 0.92;
+      const topY = h * 0.13;
+      const bottomY = h * 0.88;
+
+      const seg1 = bottomY - topY;
+      const seg2 = rightX - leftX;
+      const seg3 = bottomY - topY;
+      const total = seg1 + seg2 + seg3;
+
+      const d = Math.max(0, Math.min(1, t)) * total;
+      if (d <= seg1) {
+        return { x: leftX, y: bottomY - d };
+      } else if (d <= seg1 + seg2) {
+        return { x: leftX + (d - seg1), y: topY };
+      } else {
+        return { x: rightX, y: topY + (d - seg1 - seg2) };
+      }
+    }
+
+    function resizeCanvas() {
+      const rect = boardWrap.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      state.boardW = rect.width;
+      state.boardH = rect.height;
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resizeCanvas);
+
+    // =========================================================================
+    // 4. SP & 뽑기 가능 횟수 계산 (최소 10회 보장)
+    // =========================================================================
+    function getDrawableCount(sp, startCost) {
+      let rem = sp;
+      let cost = startCost;
+      let count = 0;
+      while (rem >= cost) {
+        rem -= cost;
+        cost += 10;
+        count++;
+      }
+      return count;
+    }
+
+    function calcSpForDraws(startCost, draws) {
+      let total = 0;
+      let c = startCost;
+      for (let i = 0; i < draws; i++) {
+        total += c;
+        c += 10;
+      }
+      return total;
+    }
+
+    function getTotalDimensionPips() {
+      return state.grid.reduce((sum, d) => sum + (d && d.type === 'dimension' ? d.pips : 0), 0);
+    }
+
+    function getRiftRadiusPx() {
+      const totalPips = getTotalDimensionPips();
+      return Math.min(82, 34 + totalPips * 2.2);
+    }
+
+    // =========================================================================
+    // 5. 랜덤 라운드 생성
+    // =========================================================================
+    function randInt(min, max) {
+      return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    function pickRandomType() {
+      return DICE_KEYS[randInt(0, DICE_KEYS.length - 1)];
+    }
+
+    function createDice(type, pips) {
+      return {
+        type,
+        pips,
+        isFromJoker: false,
+        jokerRevertTimer: 0,
+        lockTimer: 0,
+        shieldCd: randInt(2, 6)
+      };
+    }
+
+    function startNewRound(incrementRound = false) {
+      if (incrementRound) state.round++;
+      state.ended = false;
+      state.mobs = [];
+      state.shields = [];
+      state.waves = [];
+      state.effects = [];
+      state.grid = Array(15).fill(null);
+
+      // 랜덤 시작 소환 비용 (10 ~ 100, 10단위)
+      state.summonCost = randInt(1, 10) * 10;
+      // 최소 10회 ~ 15회 연속 뽑기가 가능한 SP 지급
+      const targetDraws = randInt(10, 15);
+      const bonusSp = randInt(0, 80);
+      state.sp = calcSpForDraws(state.summonCost, targetDraws) + bonusSp;
+
+      // 보드 8~12칸 랜덤 주사위 배치 (합성 가능한 차원 쌍 또는 조커+차원 보장)
+      const indices = Array.from({ length: 15 }, (_, i) => i).sort(() => Math.random() - 0.5);
+      const pairPips = randInt(1, 3);
+      state.grid[indices[0]] = createDice('dimension', pairPips);
+      state.grid[indices[1]] = createDice(Math.random() < 0.65 ? 'dimension' : 'joker', pairPips);
+
+      // 재미를 위한 방패/메두사/해일 우선 배치
+      const bonusTypes = ['medusa', 'tsunami', 'shield'];
+      let cursor = 2;
+      for (const bt of bonusTypes) {
+        if (Math.random() < 0.85) {
+          state.grid[indices[cursor++]] = createDice(bt, randInt(1, 3));
+        }
+      }
+      const totalFill = randInt(8, 12);
+      while (cursor < totalFill && cursor < 15) {
+        state.grid[indices[cursor++]] = createDice(pickRandomType(), randInt(1, 4));
+      }
+
+      // 차원 균열 초기화
+      state.rift.active = true;
+      state.rift.maxCountdown = 8.0;
+      state.rift.countdown = 8.0;
+      state.rift.progress = 0.72 + Math.random() * 0.2;
+      state.rift.radiusPx = getRiftRadiusPx();
+
+      // 초기 몬스터 배치 (끝각으로 다가오는 긴장감 있는 웨이브)
+      spawnMob('big', 0.60);
+      spawnMob('normal', 0.66);
+      spawnMob('normal', 0.72);
+      spawnMob('speed', 0.78);
+      spawnMob('normal', 0.82);
+
+      // 방패가 있으면 1개 미리 경로에 설치
+      if (state.grid.some(d => d && d.type === 'shield')) {
+        state.shields.push({ progress: 0.86 + Math.random() * 0.08, timer: 4.5 });
+      }
+
+      document.getElementById('result-modal').classList.add('hidden');
+      showToast(`라운드 ${state.round} 시작! 최소 ${getDrawableCount(state.sp, state.summonCost)}회 소환 가능`);
+      renderGrid();
+      updateHUD();
+    }
+
+    function spawnMob(kind, startProgress = 0) {
+      const cfg = {
+        normal: { speed: 0.068, hp: 100, radius: 7.5, color: '#34d399' },
+        speed:  { speed: 0.105, hp: 70,  radius: 6.5, color: '#38bdf8' },
+        big:    { speed: 0.048, hp: 260, radius: 10.5, color: '#fb923c' }
+      }[kind];
+      state.mobs.push({
+        id: state.mobIdSeq++,
+        kind,
+        progress: startProgress,
+        speed: cfg.speed,
+        hp: cfg.hp,
+        maxHp: cfg.hp,
+        radius: cfg.radius,
+        color: cfg.color,
+        petrify: 0,
+        knockCount: 0
+      });
+    }
+
+    // =========================================================================
+    // 6. 주사위 소환 / 합성 / 특수 효과
+    // =========================================================================
+    function summonDice() {
+      if (state.ended) return;
+      if (state.sp < state.summonCost) {
+        showToast('SP가 부족합니다!');
+        return;
+      }
+      const empties = state.grid.map((d, i) => (d === null ? i : -1)).filter(i => i !== -1);
+      if (empties.length === 0) {
+        showToast('빈 칸이 없습니다! 먼저 합성하세요.');
+        return;
+      }
+      state.sp -= state.summonCost;
+      state.summonCost += 10;
+
+      const idx = empties[randInt(0, empties.length - 1)];
+      const type = pickRandomType();
+      state.grid[idx] = createDice(type, 1);
+
+      onDiceSpawned(type, 1, false);
+      renderGrid();
+      updateHUD();
+    }
+
+    function onDiceSpawned(type, pips, isMerge) {
+      if (type === 'tsunami') {
+        state.waves.push({
+          progress: 0.99,
+          hitsLeft: 7 + pips,
+          speed: 0.38 + pips * 0.03
+        });
+        addFloatText('해일 발동!', state.boardW * 0.5, state.boardH * 0.25, '#38bdf8');
+        showToast('🌊 해일 소환! 몬스터 밀쳐냄 & 방패 파괴');
+      } else if (type === 'medusa') {
+        const dur = (0.75 + pips * 0.15) * (isMerge ? 2 : 1);
+        for (const m of state.mobs) {
+          m.petrify = Math.max(m.petrify, dur);
+          m.hp *= 0.89;
+        }
+        addFloatText(isMerge ? `석화 ${dur.toFixed(1)}s (2배)!` : `석화 ${dur.toFixed(1)}s!`, state.boardW * 0.5, state.boardH * 0.4, '#4ade80');
+        showToast(`🐍 메두사 발동! 전체 몬스터 ${dur.toFixed(2)}초 석화`);
+      }
+    }
+
+    function canMerge(fromIdx, toIdx) {
+      if (fromIdx === toIdx) return false;
+      const a = state.grid[fromIdx];
+      const b = state.grid[toIdx];
+      if (!a || !b) return false;
+      if (a.pips !== b.pips || a.pips >= 7) return false;
+      if (a.lockTimer > 0 || b.lockTimer > 0) return false;
+      if (a.type === 'joker' && b.type !== 'joker') return true;
+      return a.type === b.type;
+    }
+
+    function executeMerge(fromIdx, toIdx) {
+      const a = state.grid[fromIdx];
+      const b = state.grid[toIdx];
+      if (!canMerge(fromIdx, toIdx)) return;
+
+      // 조커(형상 기억): 다른 주사위로 복사 후 15초 뒤 복귀
+      if (a.type === 'joker' && b.type !== 'joker') {
+        state.grid[fromIdx] = {
+          type: b.type,
+          pips: a.pips,
+          isFromJoker: true,
+          jokerRevertTimer: 15.0,
+          lockTimer: 0,
+          shieldCd: 4
+        };
+        onDiceSpawned(b.type, a.pips, false);
+        showToast(`🃏 조커가 ${DICE_TYPES[b.type].name}(으)로 변환 (15초 후 복귀)`);
+        renderGrid();
+        updateHUD();
+        return;
+      }
+
+      // 동일 주사위 합성
+      const mergedType = a.type;
+      const newPips = Math.min(7, a.pips + 1);
+      const nextType = pickRandomType();
+
+      state.grid[fromIdx] = null;
+      state.grid[toIdx] = createDice(nextType, newPips);
+
+      // 합성 효과 발동
+      if (mergedType === 'dimension') {
+        triggerDimensionTransfer(true);
+      } else if (mergedType === 'medusa') {
+        onDiceSpawned('medusa', a.pips, true);
+      } else if (mergedType === 'tsunami') {
+        onDiceSpawned('tsunami', a.pips, true);
+      } else {
+        showToast(`${DICE_TYPES[mergedType].name} 합성 → ${newPips}성 ${DICE_TYPES[nextType].name}`);
+      }
+
+      onDiceSpawned(nextType, newPips, false);
+      renderGrid();
+      updateHUD();
+    }
+
+    // =========================================================================
+    // 7. 차원 균열 끝각 판정 & 점수 시스템
+    // =========================================================================
+    function triggerDimensionTransfer(byMerge) {
+      if (state.ended) return;
+      const riftPt = getPathPoint(state.rift.progress);
+      const r = getRiftRadiusPx();
+
+      // 균열 범위 내 몬스터 중 가장 출구에 가까웠던 진행도 계산
+      let maxProg = -1;
+      let count = 0;
+      const remaining = [];
+      for (const m of state.mobs) {
+        const pt = getPathPoint(m.progress);
+        const dist = Math.hypot(pt.x - riftPt.x, pt.y - riftPt.y);
+        if (dist <= r + m.radius) {
+          count++;
+          if (m.progress > maxProg) maxProg = m.progress;
+        } else {
+          remaining.push(m);
+        }
+      }
+      state.mobs = remaining;
+
+      // 만약 균열 안에 몹이 없었다면 안내 후 종료하지 않고 계속 연습 가능
+      if (count === 0) {
+        if (byMerge) {
+          showToast('⚠️ 차원 균열 범위 안에 몬스터가 없습니다!');
+          state.rift.countdown = state.rift.maxCountdown;
+        } else {
+          state.rift.countdown = state.rift.maxCountdown;
+          // 자동 균열 위치 재설정
+          if (state.mobs.length > 0) {
+            state.rift.progress = state.mobs[randInt(0, state.mobs.length - 1)].progress;
+          }
+        }
+        return;
+      }
+
+      const pct = Math.min(99.9, maxProg * 100);
+      let grade = 'C';
+      let score = Math.max(100, Math.round(pct * 5.5));
+      let comment = '조금 더 끝각(98~99.9%)까지 붙여서 전송해 보세요!';
+
+      if (pct >= 98.0) {
+        grade = 'S+';
+        score = 1000;
+        comment = '완벽한 끝각!! 프로급 차원 타이밍입니다! 🔥';
+      } else if (pct >= 94.0) {
+        grade = 'S';
+        score = Math.round(850 + ((pct - 94.0) / 3.9) * 130);
+        comment = '훌륭한 끝각입니다! 아주 조금만 더 붙이면 S+!';
+      } else if (pct >= 88.0) {
+        grade = 'A';
+        score = Math.round(700 + ((pct - 88.0) / 5.9) * 140);
+        comment = '좋은 타이밍이에요. 방패/메두사를 활용해 더 버텨보세요.';
+      } else if (pct >= 75.0) {
+        grade = 'B';
+        score = Math.round(500 + ((pct - 75.0) / 12.9) * 190);
+        comment = '조금 일찍 보냈습니다. 출구 직전(90%+)을 노려보세요.';
+      }
+
+      showResult({
+        subtitle: byMerge ? `차원 합성 전송! (${count}마리)` : `차원 균열 자동 전송 (${count}마리)`,
+        grade,
+        pct,
+        score,
+        comment
+      });
+    }
+
+    function showResult({ subtitle, grade, pct, score, comment }) {
+      state.ended = true;
+      if (score > state.bestScore) {
+        state.bestScore = score;
+        localStorage.setItem('rd_dim_best_score', String(score));
+      }
+      document.getElementById('res-subtitle').textContent = subtitle;
+      const gEl = document.getElementById('res-grade');
+      gEl.textContent = grade;
+      gEl.className = 'text-6xl font-black tracking-tight drop-shadow ' + (
+        grade === 'S+' ? 'text-amber-300' :
+        grade === 'S' ? 'text-cyan-300' :
+        grade === 'A' ? 'text-emerald-300' :
+        grade === 'FAIL' ? 'text-rose-500' : 'text-slate-200'
+      );
+      document.getElementById('res-progress').textContent = grade === 'FAIL'
+        ? '진행도: 100.0% (출구 돌파)'
+        : `최고 끝각 진행도: ${pct.toFixed(1)}%`;
+      document.getElementById('res-score').textContent = String(score);
+      document.getElementById('res-best').textContent = String(state.bestScore);
+      document.getElementById('res-comment').textContent = comment;
+      document.getElementById('result-modal').classList.remove('hidden');
+      updateHUD();
+    }
+
+    function closeResultAndNext() {
+      startNewRound(true);
+    }
+
+    // =========================================================================
+    // 8. 주사위 그리드 렌더링 & 터치/마우스 드래그 앤 드롭
+    // =========================================================================
+    function renderGrid() {
+      gridEl.innerHTML = '';
+      for (let i = 0; i < 15; i++) {
+        const cell = document.createElement('div');
+        cell.className = 'cell';
+        cell.dataset.index = String(i);
+
+        const d = state.grid[i];
+        if (d) {
+          const info = DICE_TYPES[d.type];
+          const unit = document.createElement('div');
+          unit.className = 'dice-unit';
+          unit.style.background = info.bg;
+          unit.style.borderColor = info.border;
+
+          // 눈금 점
+          const pipsWrap = document.createElement('div');
+          pipsWrap.className = 'pip-grid';
+          const active = PIP_LAYOUTS[d.pips] || [4];
+          for (let p = 0; p < 9; p++) {
+            const dot = document.createElement('div');
+            if (active.includes(p)) {
+              dot.className = d.pips === 7 ? 'pip star' : 'pip';
+            }
+            pipsWrap.appendChild(dot);
+          }
+          unit.appendChild(pipsWrap);
+
+          // 라벨
+          const badge = document.createElement('div');
+          badge.className = 'dice-badge';
+          badge.textContent = info.short;
+          unit.appendChild(badge);
+
+          // 조커 형상 기억 타이머
+          if (d.isFromJoker) {
+            const jt = document.createElement('div');
+            jt.className = 'joker-timer';
+            jt.textContent = `${Math.ceil(d.jokerRevertTimer)}s`;
+            unit.appendChild(jt);
+          }
+          // 조커 복귀 후 3초 잠금
+          if (d.lockTimer > 0) {
+            const lock = document.createElement('div');
+            lock.className = 'joker-lock';
+            lock.textContent = `🔒${d.lockTimer.toFixed(1)}`;
+            unit.appendChild(lock);
+          }
+
+          unit.addEventListener('pointerdown', (e) => onDragStart(e, i, unit));
+          cell.appendChild(unit);
+        }
+        gridEl.appendChild(cell);
+      }
+    }
+
+    function onDragStart(e, idx, unitEl) {
+      if (state.ended) return;
+      const d = state.grid[idx];
+      if (!d || d.lockTimer > 0) return;
+
+      e.preventDefault();
+      state.drag.active = true;
+      state.drag.fromIdx = idx;
+      state.drag.pointerId = e.pointerId;
+
+      const ghost = unitEl.cloneNode(true);
+      ghost.classList.add('dice-ghost');
+      ghost.style.width = `${unitEl.offsetWidth}px`;
+      ghost.style.height = `${unitEl.offsetHeight}px`;
+      ghost.style.left = `${e.clientX}px`;
+      ghost.style.top = `${e.clientY}px`;
+      document.body.appendChild(ghost);
+      state.drag.ghostEl = ghost;
+
+      // 합성 가능한 칸 하이라이트
+      document.querySelectorAll('#dice-grid .cell').forEach((cell, i) => {
+        if (canMerge(idx, i)) cell.classList.add('can-merge');
+      });
+    }
+
+    window.addEventListener('pointermove', (e) => {
+      if (!state.drag.active || !state.drag.ghostEl) return;
+      state.drag.ghostEl.style.left = `${e.clientX}px`;
+      state.drag.ghostEl.style.top = `${e.clientY}px`;
+
+      const el = document.elementFromPoint(e.clientX, e.clientY);
+      const cell = el ? el.closest('.cell') : null;
+      document.querySelectorAll('#dice-grid .cell').forEach(c => c.classList.remove('drag-over'));
+      if (cell) {
+        const toIdx = Number(cell.dataset.index);
+        if (canMerge(state.drag.fromIdx, toIdx)) {
+          cell.classList.add('drag-over');
+        }
+      }
+    });
+
+    window.addEventListener('pointerup', (e) => {
+      if (!state.drag.active) return;
+      const el = document.elementFromPoint(e.clientX, e.clientY);
+      const cell = el ? el.closest('.cell') : null;
+      if (cell) {
+        const toIdx = Number(cell.dataset.index);
+        if (canMerge(state.drag.fromIdx, toIdx)) {
+          executeMerge(state.drag.fromIdx, toIdx);
+        }
+      }
+      if (state.drag.ghostEl) {
+        state.drag.ghostEl.remove();
+        state.drag.ghostEl = null;
+      }
+      document.querySelectorAll('#dice-grid .cell').forEach(c => {
+        c.classList.remove('drag-over');
+        c.classList.remove('can-merge');
+      });
+      state.drag.active = false;
+      state.drag.fromIdx = -1;
+    });
+
+    // =========================================================================
+    // 9. 게임 루프 & 캔버스 렌더링
+    // =========================================================================
+    function addFloatText(text, x, y, color) {
+      state.effects.push({ text, x, y, life: 1.0, maxLife: 1.0, color });
+    }
+
+    function showToast(msg) {
+      document.getElementById('ui-toast').textContent = msg;
+    }
+
+    function updateHUD() {
+      document.getElementById('ui-round').textContent = state.round;
+      document.getElementById('ui-best').textContent = state.bestScore;
+      document.getElementById('ui-sp').textContent = state.sp;
+      const draws = getDrawableCount(state.sp, state.summonCost);
+      document.getElementById('ui-draws').textContent = `${draws}회`;
+      document.getElementById('ui-summon-cost').textContent = state.summonCost;
+      document.getElementById('ui-summon-left').textContent = `${draws}회 가능`;
+      document.getElementById('btn-summon').disabled = state.sp < state.summonCost || state.ended;
+      document.getElementById('ui-dim-pips').textContent = getTotalDimensionPips();
+
+      const maxProg = state.mobs.reduce((m, mob) => Math.max(m, mob.progress), 0);
+      document.getElementById('ui-max-prog').textContent = `선두 진행도: ${(maxProg * 100).toFixed(1)}%`;
+
+      document.getElementById('ui-rift-timer').textContent = `${Math.max(0, state.rift.countdown).toFixed(1)}s`;
+      const barPct = Math.max(0, Math.min(100, (state.rift.countdown / state.rift.maxCountdown) * 100));
+      document.getElementById('ui-rift-bar').style.width = `${barPct}%`;
+    }
+
+    function stepSimulation(dt) {
+      if (state.ended) return;
+
+      // 몬스터 지속 스폰
+      state.spawnTimer += dt;
+      if (state.spawnTimer >= 1.8 && state.mobs.length < 14) {
+        state.spawnTimer = 0;
+        const r = Math.random();
+        spawnMob(r < 0.2 ? 'big' : r < 0.45 ? 'speed' : 'normal', 0);
+      }
+
+      // 주사위 내부 타이머(조커 복귀/잠금, 방패 소환)
+      let needGridRefresh = false;
+      for (let i = 0; i < 15; i++) {
+        const d = state.grid[i];
+        if (!d) continue;
+        if (d.isFromJoker) {
+          d.jokerRevertTimer -= dt;
+          if (d.jokerRevertTimer <= 0) {
+            d.type = 'joker';
+            d.isFromJoker = false;
+            d.lockTimer = 3.0;
+            needGridRefresh = true;
+            showToast('🃏 조커 복귀! (3초간 변환 불가)');
+          }
+        }
+        if (d.lockTimer > 0) {
+          d.lockTimer = Math.max(0, d.lockTimer - dt);
+          if (d.lockTimer === 0) needGridRefresh = true;
+        }
+        if (d.type === 'shield') {
+          d.shieldCd -= dt;
+          if (d.shieldCd <= 0) {
+            d.shieldCd = 8.5;
+            const targetP = state.mobs.length > 0
+              ? Math.min(0.95, state.mobs[0].progress + 0.05)
+              : 0.85;
+            state.shields.push({ progress: targetP, timer: 4.0 });
+          }
+        }
+      }
+      if (needGridRefresh) renderGrid();
+
+      // 방패 지속시간
+      state.shields = state.shields.filter(s => {
+        s.timer -= dt;
+        return s.timer > 0;
+      });
+
+      // 해일 이동 & 충돌
+      state.waves = state.waves.filter(w => {
+        w.progress -= w.speed * dt;
+        // 방패 파괴
+        state.shields = state.shields.filter(s => {
+          if (Math.abs(s.progress - w.progress) < 0.03) {
+            w.hitsLeft--;
+            return false;
+          }
+          return true;
+        });
+        // 몬스터 밀치기
+        for (const m of state.mobs) {
+          if (m.knockCount < 4 && Math.abs(m.progress - w.progress) < 0.032) {
+            m.progress = Math.max(0, m.progress - 0.08);
+            m.knockCount++;
+            w.hitsLeft--;
+          }
+        }
+        return w.progress > 0 && w.hitsLeft > 0;
+      });
+
+      // 몬스터 이동
+      for (const m of state.mobs) {
+        if (m.petrify > 0) {
+          m.petrify = Math.max(0, m.petrify - dt);
+          continue;
+        }
+        const blocked = state.shields.some(s => s.progress > m.progress && s.progress - m.progress < 0.025);
+        if (!blocked) {
+          m.progress += m.speed * dt;
+        }
+        if (m.progress >= 1.0) {
+          showResult({
+            subtitle: '몬스터가 출구를 돌파했습니다!',
+            grade: 'FAIL',
+            pct: 100.0,
+            score: 0,
+            comment: '출구(100%)에 도달하기 전에 차원 주사위를 합성해 전송해야 합니다!'
+          });
+          return;
+        }
+      }
+
+      // 차원 균열 카운트다운 및 선두 추적
+      if (getTotalDimensionPips() > 0) {
+        state.rift.countdown -= dt;
+        if (state.mobs.length > 0) {
+          const lead = state.mobs.reduce((a, b) => (a.progress > b.progress ? a : b));
+          state.rift.progress += (lead.progress - state.rift.progress) * Math.min(1, dt * 1.4);
+        }
+        if (state.rift.countdown <= 0) {
+          triggerDimensionTransfer(false);
+        }
+      }
+
+      // 플로팅 텍스트 업데이트
+      state.effects = state.effects.filter(ef => {
+        ef.life -= dt;
+        ef.y -= 24 * dt;
+        return ef.life > 0;
+      });
+    }
+
+    function drawCanvas() {
+      const w = state.boardW;
+      const h = state.boardH;
+      ctx.clearRect(0, 0, w, h);
+
+      // 1) 기본 경로
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = 'rgba(51, 65, 85, 0.72)';
+      ctx.lineWidth = 22;
+      ctx.beginPath();
+      for (let i = 0; i <= 60; i++) {
+        const pt = getPathPoint(i / 60);
+        if (i === 0) ctx.moveTo(pt.x, pt.y);
+        else ctx.lineTo(pt.x, pt.y);
+      }
+      ctx.stroke();
+
+      // 2) 끝각 하이라이트 구간 (90% ~ 99.9%)
+      ctx.strokeStyle = 'rgba(244, 63, 94, 0.42)';
+      ctx.lineWidth = 24;
+      ctx.beginPath();
+      for (let i = 90; i <= 100; i++) {
+        const pt = getPathPoint(i / 100);
+        if (i === 90) ctx.moveTo(pt.x, pt.y);
+        else ctx.lineTo(pt.x, pt.y);
+      }
+      ctx.stroke();
+
+      // 3) S+ 완벽 구간 (98% ~ 99.9%)
+      ctx.strokeStyle = 'rgba(250, 204, 21, 0.85)';
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      const s1 = getPathPoint(0.98);
+      const s2 = getPathPoint(0.999);
+      ctx.moveTo(s1.x, s1.y);
+      ctx.lineTo(s2.x, s2.y);
+      ctx.stroke();
+
+      // 출발/출구 마커
+      const startPt = getPathPoint(0);
+      const endPt = getPathPoint(1);
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = 'bold 10px Inter';
+      ctx.textAlign = 'center';
+      ctx.fillText('IN', startPt.x, startPt.y + 18);
+      ctx.fillStyle = '#facc15';
+      ctx.fillText('EXIT', endPt.x, endPt.y + 18);
+
+      // 4) 차원 균열 범위
+      if (getTotalDimensionPips() > 0) {
+        const rPt = getPathPoint(state.rift.progress);
+        const r = getRiftRadiusPx();
+        const grad = ctx.createRadialGradient(rPt.x, rPt.y, 4, rPt.x, rPt.y, r);
+        grad.addColorStop(0, 'rgba(34, 211, 238, 0.35)');
+        grad.addColorStop(0.7, 'rgba(99, 102, 241, 0.18)');
+        grad.addColorStop(1, 'rgba(168, 85, 247, 0.02)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(rPt.x, rPt.y, r, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = 'rgba(34, 211, 238, 0.9)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        ctx.arc(rPt.x, rPt.y, r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // 5) 방패
+      for (const s of state.shields) {
+        const pt = getPathPoint(s.progress);
+        ctx.fillStyle = 'rgba(203, 213, 225, 0.95)';
+        ctx.fillRect(pt.x - 10, pt.y - 4, 20, 8);
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(pt.x - 10, pt.y - 4, 20, 8);
+      }
+
+      // 6) 해일 파동
+      for (const wv of state.waves) {
+        const pt = getPathPoint(wv.progress);
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.8)';
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, 14, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#e0f2fe';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+
+      // 7) 몬스터
+      for (const m of state.mobs) {
+        const pt = getPathPoint(m.progress);
+        ctx.fillStyle = m.petrify > 0 ? '#94a3b8' : m.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, m.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = m.petrify > 0 ? '#e2e8f0' : 'rgba(2, 6, 23, 0.8)';
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+      }
+
+      // 8) 플로팅 텍스트
+      for (const ef of state.effects) {
+        ctx.globalAlpha = Math.max(0, ef.life / ef.maxLife);
+        ctx.fillStyle = ef.color;
+        ctx.font = '800 13px Inter';
+        ctx.textAlign = 'center';
+        ctx.fillText(ef.text, ef.x, ef.y);
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    function loop(ts) {
+      if (!state.lastTime) state.lastTime = ts;
+      const dt = Math.min(0.05, (ts - state.lastTime) / 1000);
+      state.lastTime = ts;
+
+      stepSimulation(dt);
+      drawCanvas();
+      updateHUD();
+      requestAnimationFrame(loop);
+    }
+
+    window.onload = () => {
+      resizeCanvas();
+      startNewRound(false);
+      requestAnimationFrame(loop);
+    };
+  </script>
+</body>
+</html>

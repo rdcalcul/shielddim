@@ -1026,13 +1026,9 @@
         }
       }
 
-      // 차원 균열 카운트다운 및 선두 추적
+      // 차원 균열 카운트다운 (위치는 생성 시 고정되며 몬스터를 절대 따라가지 않음)
       if (getTotalDimensionPips() > 0) {
         state.rift.countdown -= dt;
-        if (state.mobs.length > 0) {
-          const lead = state.mobs.reduce((a, b) => (a.progress > b.progress ? a : b));
-          state.rift.progress += (lead.progress - state.rift.progress) * Math.min(1, dt * 1.4);
-        }
         if (state.rift.countdown <= 0) {
           triggerDimensionTransfer(false);
         }
@@ -1134,20 +1130,23 @@
         ctx.beginPath();
         ctx.arc(pt.x, pt.y, 14, 0, Math.PI * 2);
         ctx.fill();
-        ctx.strokeStyle = '#e0f2fe';
-        ctx.lineWidth = 2;
-        ctx.stroke();
       }
 
-      // 7) 몬스터
+      // 7) 몬스터 (고정된 차원 균열에 걸쳐 있으면 시안색 하이라이트 표시)
+      const hasRift = getTotalDimensionPips() > 0;
+      const riftPt = hasRift ? getPathPoint(state.rift.progress) : null;
+      const riftR = hasRift ? getRiftRadiusPx() : 0;
+
       for (const m of state.mobs) {
         const pt = getPathPoint(m.progress);
+        const inRift = hasRift && Math.hypot(pt.x - riftPt.x, pt.y - riftPt.y) <= riftR + m.radius;
+
         ctx.fillStyle = m.petrify > 0 ? '#94a3b8' : m.color;
         ctx.beginPath();
         ctx.arc(pt.x, pt.y, m.radius, 0, Math.PI * 2);
         ctx.fill();
-        ctx.strokeStyle = m.petrify > 0 ? '#e2e8f0' : 'rgba(2, 6, 23, 0.8)';
-        ctx.lineWidth = 1.8;
+        ctx.strokeStyle = inRift ? '#22d3ee' : (m.petrify > 0 ? '#e2e8f0' : 'rgba(2, 6, 23, 0.8)');
+        ctx.lineWidth = inRift ? 2.6 : 1.8;
         ctx.stroke();
       }
 

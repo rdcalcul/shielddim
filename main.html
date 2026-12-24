@@ -560,9 +560,9 @@
 
     function spawnMob(kind, startProgress = 0) {
       const cfg = {
-        normal: { speed: 0.068, hp: 100, radius: 7.5, color: '#34d399' },
-        speed:  { speed: 0.105, hp: 70,  radius: 6.5, color: '#38bdf8' },
-        big:    { speed: 0.048, hp: 260, radius: 10.5, color: '#fb923c' }
+        normal: { speed: 0.068, hp: 100, radius: 19, color: '#34d399' },
+        speed:  { speed: 0.105, hp: 70,  radius: 15, color: '#38bdf8' },
+        big:    { speed: 0.048, hp: 260, radius: 24, color: '#fb923c' }
       }[kind];
       state.mobs.push({
         id: state.mobIdSeq++,
@@ -579,7 +579,7 @@
     }
 
     // =========================================================================
-    // 6. 주사위 소환 / 합성 / 특수 효과
+    // 6. 소환 & 합성 & 스킬 메커니즘
     // =========================================================================
     function summonDice() {
       if (state.ended) return;
@@ -609,15 +609,13 @@
         state.waves.push({
           progress: 0.99,
           hitsLeft: 7 + pips,
-          speed: 0.38 + pips * 0.03
+          speed: 0.24 + pips * 0.03
         });
-        addFloatText('해일 발동!', state.boardW * 0.5, state.boardH * 0.25, '#38bdf8');
-        showToast('🌊 해일 소환! 몬스터 밀쳐냄 & 방패 파괴');
+        addFloatText('해일 발동!', state.boardW * 0.85, state.boardH * 0.78, '#38bdf8');
       } else if (type === 'medusa') {
-        const dur = (0.75 + pips * 0.15) * (isMerge ? 2 : 1);
+        const dur = (0.75 + (pips - 1) * 0.15) * (isMerge ? 2 : 1);
         for (const m of state.mobs) {
           m.petrify = Math.max(m.petrify, dur);
-          m.hp *= 0.89;
         }
         addFloatText(isMerge ? `석화 ${dur.toFixed(1)}s (2배)!` : `석화 ${dur.toFixed(1)}s!`, state.boardW * 0.5, state.boardH * 0.4, '#4ade80');
         showToast(`🐍 메두사 발동! 전체 몬스터 ${dur.toFixed(2)}초 석화`);
@@ -721,9 +719,20 @@
       }
 
       const pct = Math.min(99.9, maxProg * 100);
-      let grade = 'C';
-      let score = Math.max(100, Math.round(pct * 5.5));
-      let comment = '조금 더 끝각(98~99.9%)까지 붙여서 전송해 보세요!';
+
+      // 끝각(90% 이상) 근처가 아닌 경우 라운드를 끝내지 않고 빌드업 전송으로 처리
+      if (pct < 90.0) {
+        state.rift.countdown = state.rift.maxCountdown;
+        if (state.mobs.length > 0) {
+          state.rift.progress = state.mobs[randInt(0, state.mobs.length - 1)].progress;
+        }
+        showToast(`빌드업 전송 (${count}마리, 최고 ${pct.toFixed(1)}%) — 90% 이상일 때 평가됩니다!`);
+        return;
+      }
+
+      let grade = 'A';
+      let score = Math.round(700 + ((pct - 90.0) / 3.9) * 140);
+      let comment = '좋은 타이밍이에요. 방패/메두사를 활용해 조금 더 끝각을 노려보세요.';
 
       if (pct >= 98.0) {
         grade = 'S+';
@@ -733,14 +742,6 @@
         grade = 'S';
         score = Math.round(850 + ((pct - 94.0) / 3.9) * 130);
         comment = '훌륭한 끝각입니다! 아주 조금만 더 붙이면 S+!';
-      } else if (pct >= 88.0) {
-        grade = 'A';
-        score = Math.round(700 + ((pct - 88.0) / 5.9) * 140);
-        comment = '좋은 타이밍이에요. 방패/메두사를 활용해 더 버텨보세요.';
-      } else if (pct >= 75.0) {
-        grade = 'B';
-        score = Math.round(500 + ((pct - 75.0) / 12.9) * 190);
-        comment = '조금 일찍 보냈습니다. 출구 직전(90%+)을 노려보세요.';
       }
 
       showResult({
@@ -1051,7 +1052,7 @@
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
       ctx.strokeStyle = 'rgba(51, 65, 85, 0.72)';
-      ctx.lineWidth = 22;
+      ctx.lineWidth = 28;
       ctx.beginPath();
       for (let i = 0; i <= 60; i++) {
         const pt = getPathPoint(i / 60);
@@ -1062,7 +1063,7 @@
 
       // 2) 끝각 하이라이트 구간 (90% ~ 99.9%)
       ctx.strokeStyle = 'rgba(244, 63, 94, 0.42)';
-      ctx.lineWidth = 24;
+      ctx.lineWidth = 30;
       ctx.beginPath();
       for (let i = 90; i <= 100; i++) {
         const pt = getPathPoint(i / 100);
@@ -1073,7 +1074,7 @@
 
       // 3) S+ 완벽 구간 (98% ~ 99.9%)
       ctx.strokeStyle = 'rgba(250, 204, 21, 0.85)';
-      ctx.lineWidth = 10;
+      ctx.lineWidth = 12;
       ctx.beginPath();
       const s1 = getPathPoint(0.98);
       const s2 = getPathPoint(0.999);
@@ -1124,30 +1125,45 @@
       }
 
       // 6) 해일 파동
-      for (const wv of state.waves) {
-        const pt = getPathPoint(wv.progress);
-        ctx.fillStyle = 'rgba(56, 189, 248, 0.8)';
+      for (const wave of state.waves) {
+        const pt = getPathPoint(wave.progress);
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.85)';
         ctx.beginPath();
         ctx.arc(pt.x, pt.y, 14, 0, Math.PI * 2);
         ctx.fill();
+        ctx.strokeStyle = '#e0f2fe';
+        ctx.lineWidth = 2;
+        ctx.stroke();
       }
 
-      // 7) 몬스터 (고정된 차원 균열에 걸쳐 있으면 시안색 하이라이트 표시)
+      // 7) 몬스터 (사진 기준 인게임 크기: 둥근 사각형 + 고정 차원 균열 걸침 하이라이트)
       const hasRift = getTotalDimensionPips() > 0;
       const riftPt = hasRift ? getPathPoint(state.rift.progress) : null;
       const riftR = hasRift ? getRiftRadiusPx() : 0;
 
       for (const m of state.mobs) {
         const pt = getPathPoint(m.progress);
+        const half = m.radius;
+        const size = half * 2;
         const inRift = hasRift && Math.hypot(pt.x - riftPt.x, pt.y - riftPt.y) <= riftR + m.radius;
 
-        ctx.fillStyle = m.petrify > 0 ? '#94a3b8' : m.color;
+        ctx.save();
+        ctx.fillStyle = m.petrify > 0 ? '#64748b' : m.color;
+        ctx.strokeStyle = inRift ? '#22d3ee' : (m.petrify > 0 ? '#e2e8f0' : 'rgba(2, 6, 23, 0.9)');
+        ctx.lineWidth = inRift ? 3.2 : 2.2;
+
+        // 둥근 사각형 본체
         ctx.beginPath();
-        ctx.arc(pt.x, pt.y, m.radius, 0, Math.PI * 2);
+        ctx.roundRect(pt.x - half, pt.y - half, size, size, m.kind === 'big' ? 8 : 5);
         ctx.fill();
-        ctx.strokeStyle = inRift ? '#22d3ee' : (m.petrify > 0 ? '#e2e8f0' : 'rgba(2, 6, 23, 0.8)');
-        ctx.lineWidth = inRift ? 2.6 : 1.8;
         ctx.stroke();
+
+        // 인게임 느낌의 중앙 코어(눈)
+        ctx.fillStyle = 'rgba(2, 6, 23, 0.85)';
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, Math.max(3, half * 0.24), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
       }
 
       // 8) 플로팅 텍스트
